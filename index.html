@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>National Grid EV Fleet Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+:root{
+  --blue:#003087;--teal:#00857c;--amber:#f5a623;--red:#d0021b;--green:#417505;
+  --bg:#f0f4f8;--card:#ffffff;--text:#1a1a2e;--muted:#6b7280;--border:#e5e7eb;
+}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;background:var(--bg);color:var(--text);font-size:14px;padding-bottom:80px}
+
+/* Header */
+.header{background:var(--blue);color:white;padding:16px;position:sticky;top:0;z-index:100;box-shadow:0 2px 8px rgba(0,0,0,0.2)}
+.header-title{font-size:15px;font-weight:700;line-height:1.3}
+.header-sub{font-size:11px;opacity:0.75;margin-top:3px}
+.header-badge{display:inline-block;background:var(--teal);color:white;padding:3px 10px;border-radius:20px;font-size:10px;font-weight:600;margin-top:6px}
+
+/* Bottom nav */
+.bottom-nav{position:fixed;bottom:0;left:0;right:0;background:white;border-top:1px solid var(--border);display:flex;z-index:100;box-shadow:0 -2px 8px rgba(0,0,0,0.08)}
+.nav-item{flex:1;padding:10px 4px 8px;text-align:center;cursor:pointer;border:none;background:none;color:var(--muted);font-size:10px;font-family:inherit;transition:color .2s}
+.nav-item.active{color:var(--blue)}
+.nav-icon{font-size:18px;display:block;margin-bottom:2px}
+
+/* Pages */
+.page{display:none;padding:12px}
+.page.active{display:block}
+
+/* Metric cards */
+.metrics-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.metric{background:var(--card);border-radius:12px;padding:14px 12px;border:1px solid var(--border);box-shadow:0 1px 3px rgba(0,0,0,0.06)}
+.metric-label{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px}
+.metric-value{font-size:26px;font-weight:700;line-height:1}
+.metric-sub{font-size:10px;color:var(--muted);margin-top:4px}
+.m-warn{color:var(--amber)}
+.m-bad{color:var(--red)}
+.m-good{color:var(--green)}
+.m-blue{color:var(--blue)}
+.m-teal{color:var(--teal)}
+
+/* Cards */
+.card{background:var(--card);border-radius:12px;padding:14px;margin-bottom:12px;border:1px solid var(--border);box-shadow:0 1px 3px rgba(0,0,0,0.06)}
+.card-title{font-size:12px;font-weight:600;color:var(--text);margin-bottom:12px}
+.card-sub{font-size:10px;color:var(--muted);font-weight:400}
+
+/* Alert */
+.alert{background:#fffbeb;border-left:4px solid var(--amber);border-radius:0 10px 10px 0;padding:10px 12px;margin-bottom:14px;font-size:12px;line-height:1.5}
+.alert-title{font-weight:600;color:#854d0e;margin-bottom:3px;font-size:12px}
+
+/* Progress bar */
+.progress-wrap{background:#e5e7eb;border-radius:6px;height:8px;overflow:hidden;margin:6px 0}
+.progress-fill{height:100%;border-radius:6px}
+
+/* Chart containers */
+.chart-wrap{position:relative;height:200px}
+.chart-wrap-sm{position:relative;height:160px}
+
+/* Table */
+.scroll-table{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table{width:100%;border-collapse:collapse;font-size:11px;min-width:400px}
+th{background:#f3f4f6;padding:8px 8px;text-align:left;font-weight:600;color:var(--muted);font-size:10px;text-transform:uppercase;border-bottom:2px solid var(--border);white-space:nowrap}
+td{padding:7px 8px;border-bottom:1px solid var(--border);vertical-align:top}
+tr:last-child td{border-bottom:none}
+
+/* Badge */
+.badge{display:inline-block;padding:2px 7px;border-radius:10px;font-size:10px;font-weight:600}
+.badge-green{background:#dcfce7;color:#166534}
+.badge-amber{background:#fef9c3;color:#854d0e}
+.badge-red{background:#fee2e2;color:#991b1b}
+.badge-blue{background:#dbeafe;color:#1e40af}
+.badge-gray{background:#f3f4f6;color:#374151}
+
+/* Section label */
+.section-label{font-size:10px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px}
+
+/* Big gauge */
+.gauge-wrap{text-align:center;padding:8px 0}
+.gauge-num{font-size:48px;font-weight:700;line-height:1}
+.gauge-label{font-size:11px;color:var(--muted);margin-top:4px}
+
+/* Row items */
+.row-item{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);font-size:12px}
+.row-item:last-child{border-bottom:none}
+.row-left{color:var(--text)}
+.row-right{font-weight:600;color:var(--blue)}
+
+/* About section */
+.about-card{background:var(--card);border-radius:12px;padding:16px;margin-bottom:12px;border:1px solid var(--border)}
+.about-title{font-size:14px;font-weight:700;color:var(--blue);margin-bottom:8px}
+.about-text{font-size:12px;color:var(--muted);line-height:1.6;margin-bottom:10px}
+.data-pill{display:inline-block;background:#dbeafe;color:#1e40af;padding:3px 10px;border-radius:20px;font-size:10px;font-weight:500;margin:2px}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-title">National Grid US — EV Fleet Dashboard</div>
+  <div class="header-sub">Associate Analyst, Systems & Reporting | GDP Project | Trisha Shishodiya</div>
+  <div class="header-badge">Target: 100% EV by 2030</div>
+</div>
+
+<!-- PAGE 1: OVERVIEW -->
+<div id="page-overview" class="page active">
+  <div style="height:12px"></div>
+
+  <div class="alert">
+    <div class="alert-title">Fleet is behind the 60% target for 2025/26</div>
+    285 more vehicles need to be swapped to hit the interim target. 31 high-priority candidates identified.
+  </div>
+
+  <div class="metrics-grid">
+    <div class="metric">
+      <div class="metric-label">Current EV rate</div>
+      <div class="metric-value m-warn">3.0%</div>
+      <div class="progress-wrap"><div class="progress-fill" style="width:3.0%;background:var(--amber)"></div></div>
+      <div class="metric-sub">15 of 500 vehicles</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">2026 target</div>
+      <div class="metric-value m-bad">60%</div>
+      <div class="progress-wrap"><div class="progress-fill" style="width:60%;background:var(--red)"></div></div>
+      <div class="metric-sub">Gap: 285 vehicles</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">Swap candidates</div>
+      <div class="metric-value m-teal">31</div>
+      <div class="metric-sub">High priority</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">Annual CO₂</div>
+      <div class="metric-value m-bad">3,321t</div>
+      <div class="metric-sub">From ICE fleet</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Electrification progress vs targets</div>
+    <div class="chart-wrap"><canvas id="projChart"></canvas></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Fleet by region</div>
+    <div class="chart-wrap-sm"><canvas id="regionChart"></canvas></div>
+  </div>
+</div>
+
+<!-- PAGE 2: CHARGING INFRA -->
+<div id="page-charging" class="page">
+  <div style="height:12px"></div>
+  <div class="card">
+    <div class="card-title">Charging gap by depot <span class="card-sub">— EVs vs available ports</span></div>
+    <div class="chart-wrap"><canvas id="gapChart"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="card-title">Investment priority</div>
+    <div id="gap-list"></div>
+  </div>
+</div>
+
+<!-- PAGE 3: KPIs -->
+<div id="page-kpi" class="page">
+  <div style="height:12px"></div>
+
+  <div class="metrics-grid">
+    <div class="metric">
+      <div class="metric-label">Off-peak rate</div>
+      <div class="metric-value m-warn">68.5%</div>
+      <div class="progress-wrap"><div class="progress-fill" style="width:68.5%;background:#f5a623"></div></div>
+      <div class="metric-sub">Target: 80%+</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">Savings opp.</div>
+      <div class="metric-value m-bad">$615</div>
+      <div class="metric-sub">Over 8 weeks</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Weekly off-peak rate trend</div>
+    <div class="chart-wrap"><canvas id="weeklyChart"></canvas></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Off-peak compliance by depot</div>
+    <div class="chart-wrap"><canvas id="depotKpiChart"></canvas></div>
+  </div>
+</div>
+
+<!-- PAGE 4: PRIORITY -->
+<div id="page-priority" class="page">
+  <div style="height:12px"></div>
+  <div class="card">
+    <div class="card-title">Top EV swap candidates</div>
+    <div class="scroll-table">
+      <table>
+        <thead><tr><th>Vehicle</th><th>Depot</th><th>Type</th><th>Age</th><th>Life Used</th><th>Fuel Cost/yr</th></tr></thead>
+        <tbody id="priTbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- PAGE 5: ABOUT -->
+<div id="page-about" class="page">
+  <div style="height:12px"></div>
+  <div class="about-card">
+    <div class="about-title">About this project</div>
+    <div class="about-text">Built as part of interview preparation for the Associate Analyst, Systems and Reporting role on National Grid's Graduate Development Program. The dashboard models National Grid's fleet electrification challenge — tracking progress against the 2030 commitment, identifying charging infrastructure gaps, and reporting on charging efficiency KPIs.</div>
+    <div class="about-title" style="font-size:12px;margin-bottom:6px">Real anchors used</div>
+    <div>
+      <span class="data-pill">175 US EVs confirmed (NG, Oct 2024)</span>
+      <span class="data-pill">60% target by end 2025/26</span>
+      <span class="data-pill">100% light-duty EV by 2030</span>
+      <span class="data-pill">$0.08/kWh off-peak NY rate</span>
+      <span class="data-pill">404g CO2/mile EPA average</span>
+      <span class="data-pill">12.8yr avg US fleet age</span>
+    </div>
+  </div>
+  <div class="about-card">
+    <div class="about-title" style="font-size:12px">Built with</div>
+    <div class="about-text">Python (pandas, numpy) for data pipeline — Chart.js for interactive charts — HTML/CSS for responsive interface</div>
+    <div class="about-title" style="font-size:12px;margin-top:8px">Author</div>
+    <div class="about-text" style="margin:0">Trisha Shishodiya — GDP Candidate, Associate Analyst Systems and Reporting</div>
+  </div>
+</div>
+
+<!-- Bottom Nav -->
+<div class="bottom-nav">
+  <button class="nav-item active" onclick="showPage('overview',this)"><span class="nav-icon">📊</span>Overview</button>
+  <button class="nav-item" onclick="showPage('charging',this)"><span class="nav-icon">⚡</span>Charging</button>
+  <button class="nav-item" onclick="showPage('kpi',this)"><span class="nav-icon">📈</span>KPIs</button>
+  <button class="nav-item" onclick="showPage('priority',this)"><span class="nav-icon">🚛</span>Priority</button>
+  <button class="nav-item" onclick="showPage('about',this)"><span class="nav-icon">ℹ️</span>About</button>
+</div>
+
+<script>
+const D = {"total": 500, "ev_count": 15, "ev_pct": 3.0, "high_pri": 31, "total_emissions": 3321, "total_fuel_cost": 983802, "off_peak_rate": 68.5, "savings_opp": 615, "target_gap": 285, "years": [2024, 2025, 2026, 2027, 2028, 2029, 2030], "proj_mod": [15, 120, 180, 240, 300, 360, 420], "target_60": [300, 300, 300, 300, 300, 300, 300], "target_100": [500, 500, 500, 500, 500, 500, 500], "regions": [{"region": "Downstate NY", "total": 220, "evs": 5, "high_priority": 12, "ev_pct": 2.3}, {"region": "Massachusetts", "total": 90, "evs": 2, "high_priority": 9, "ev_pct": 2.2}, {"region": "Upstate NY", "total": 190, "evs": 8, "high_priority": 10, "ev_pct": 4.2}], "weekly": [{"week": 1, "sessions": 75, "off_peak": 51, "cost": 262.15, "energy": 2340.5, "off_peak_pct": 68.0, "optimal_cost": 187.24}, {"week": 2, "sessions": 75, "off_peak": 51, "cost": 263.15, "energy": 2358.1, "off_peak_pct": 68.0, "optimal_cost": 188.65}, {"week": 3, "sessions": 75, "off_peak": 48, "cost": 278.48, "energy": 2343.7, "off_peak_pct": 64.0, "optimal_cost": 187.5}, {"week": 4, "sessions": 75, "off_peak": 55, "cost": 263.93, "energy": 2475.6, "off_peak_pct": 73.3, "optimal_cost": 198.05}, {"week": 5, "sessions": 75, "off_peak": 51, "cost": 270.86, "energy": 2370.4, "off_peak_pct": 68.0, "optimal_cost": 189.63}, {"week": 6, "sessions": 75, "off_peak": 53, "cost": 260.93, "energy": 2399.1, "off_peak_pct": 70.7, "optimal_cost": 191.93}, {"week": 7, "sessions": 75, "off_peak": 53, "cost": 273.58, "energy": 2477.0, "off_peak_pct": 70.7, "optimal_cost": 198.16}, {"week": 8, "sessions": 75, "off_peak": 49, "cost": 271.41, "energy": 2351.3, "off_peak_pct": 65.3, "optimal_cost": 188.1}], "depot_kpi": [{"depot": "Brooklyn, NY", "sessions": 80, "off_peak": 45, "cost": 320.08, "energy": 2577.2, "off_peak_pct": 56.2}, {"depot": "Waltham, MA", "sessions": 40, "off_peak": 24, "cost": 163.69, "energy": 1327.3, "off_peak_pct": 60.0}, {"depot": "Syracuse, NY", "sessions": 160, "off_peak": 108, "cost": 579.23, "energy": 5159.4, "off_peak_pct": 67.5}, {"depot": "Albany, NY", "sessions": 40, "off_peak": 27, "cost": 140.47, "energy": 1234.1, "off_peak_pct": 67.5}, {"depot": "Melville, NY", "sessions": 120, "off_peak": 82, "cost": 419.98, "energy": 3734.7, "off_peak_pct": 68.3}, {"depot": "Worcester, MA", "sessions": 40, "off_peak": 29, "cost": 133.57999999999998, "energy": 1259.0, "off_peak_pct": 72.5}, {"depot": "Utica, NY", "sessions": 120, "off_peak": 96, "cost": 387.46, "energy": 3824.0, "off_peak_pct": 80.0}], "gap": [{"depot": "Syracuse, NY", "region": "Upstate NY", "current_evs": 4, "high_priority_swap_candidates": 4, "workplace_ports": 12, "charging_gap_score": 1, "gap_severity": "Low", "investment_priority": "Monitor"}, {"depot": "Albany, NY", "region": "Upstate NY", "current_evs": 1, "high_priority_swap_candidates": 2, "workplace_ports": 3, "charging_gap_score": 2, "gap_severity": "Medium", "investment_priority": "Planned"}, {"depot": "Utica, NY", "region": "Upstate NY", "current_evs": 3, "high_priority_swap_candidates": 4, "workplace_ports": 2, "charging_gap_score": 4, "gap_severity": "Medium", "investment_priority": "Planned"}, {"depot": "Brooklyn, NY", "region": "Downstate NY", "current_evs": 2, "high_priority_swap_candidates": 5, "workplace_ports": 13, "charging_gap_score": 2, "gap_severity": "Medium", "investment_priority": "Planned"}, {"depot": "Hicksville, NY", "region": "Downstate NY", "current_evs": 0, "high_priority_swap_candidates": 4, "workplace_ports": 6, "charging_gap_score": 3, "gap_severity": "Medium", "investment_priority": "Planned"}, {"depot": "Melville, NY", "region": "Downstate NY", "current_evs": 3, "high_priority_swap_candidates": 3, "workplace_ports": 5, "charging_gap_score": 2, "gap_severity": "Medium", "investment_priority": "Planned"}, {"depot": "Worcester, MA", "region": "Massachusetts", "current_evs": 1, "high_priority_swap_candidates": 4, "workplace_ports": 5, "charging_gap_score": 3, "gap_severity": "Medium", "investment_priority": "Planned"}, {"depot": "Waltham, MA", "region": "Massachusetts", "current_evs": 1, "high_priority_swap_candidates": 5, "workplace_ports": 4, "charging_gap_score": 4, "gap_severity": "Medium", "investment_priority": "Planned"}], "hi_pri": [{"vehicle_id": "NG-US-0440", "depot": "Worcester, MA", "vehicle_type": "Light-duty van", "age_years": 10, "mileage": 213996, "pct_life_used": 100.0, "annual_fuel_cost_est": 2371}, {"vehicle_id": "NG-US-0497", "depot": "Waltham, MA", "vehicle_type": "SUV/response vehicle", "age_years": 8, "mileage": 164365, "pct_life_used": 100.0, "annual_fuel_cost_est": 3211}, {"vehicle_id": "NG-US-0461", "depot": "Waltham, MA", "vehicle_type": "Light-duty van", "age_years": 10, "mileage": 190123, "pct_life_used": 100.0, "annual_fuel_cost_est": 2330}, {"vehicle_id": "NG-US-0296", "depot": "Hicksville, NY", "vehicle_type": "Light-duty van", "age_years": 9, "mileage": 160023, "pct_life_used": 90.0, "annual_fuel_cost_est": 2123}, {"vehicle_id": "NG-US-0202", "depot": "Brooklyn, NY", "vehicle_type": "Light-duty van", "age_years": 9, "mileage": 133986, "pct_life_used": 90.0, "annual_fuel_cost_est": 2183}, {"vehicle_id": "NG-US-0335", "depot": "Hicksville, NY", "vehicle_type": "Pickup truck", "age_years": 9, "mileage": 167593, "pct_life_used": 90.0, "annual_fuel_cost_est": 2616}, {"vehicle_id": "NG-US-0429", "depot": "Worcester, MA", "vehicle_type": "Pickup truck", "age_years": 9, "mileage": 164277, "pct_life_used": 90.0, "annual_fuel_cost_est": 2665}, {"vehicle_id": "NG-US-0034", "depot": "Syracuse, NY", "vehicle_type": "SUV/response vehicle", "age_years": 7, "mileage": 154298, "pct_life_used": 87.5, "annual_fuel_cost_est": 3103}, {"vehicle_id": "NG-US-0312", "depot": "Hicksville, NY", "vehicle_type": "Pickup truck", "age_years": 8, "mileage": 164154, "pct_life_used": 80.0, "annual_fuel_cost_est": 2758}, {"vehicle_id": "NG-US-0492", "depot": "Waltham, MA", "vehicle_type": "Light-duty van", "age_years": 8, "mileage": 124381, "pct_life_used": 80.0, "annual_fuel_cost_est": 2237}]};
+
+function showPage(name, el) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  el.classList.add('active');
+  if (!window.chartsBuilt) buildCharts();
+}
+
+const BLUE='#003087',TEAL='#00857c',AMBER='#f5a623',RED='#d0021b',GREEN='#417505';
+
+function buildCharts() {
+  window.chartsBuilt = true;
+
+  // Projection
+  new Chart(document.getElementById('projChart'), {
+    type:'line',
+    data:{
+      labels: D.years,
+      datasets:[
+        {label:'Moderate scenario',data:D.proj_mod,borderColor:TEAL,backgroundColor:'rgba(0,133,124,0.08)',fill:true,tension:.3,pointRadius:3},
+        {label:'60% target (2026)',data:D.target_60,borderColor:RED,borderDash:[5,3],pointRadius:0},
+        {label:'100% target (2030)',data:D.target_100,borderColor:'#7c3aed',borderDash:[5,3],pointRadius:0},
+      ]
+    },
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{position:'bottom',labels:{font:{size:10},boxWidth:12}}},
+      scales:{y:{min:0,max:D.total,ticks:{font:{size:10}}},x:{ticks:{font:{size:10}},grid:{display:false}}}
+    }
+  });
+
+  // Region
+  new Chart(document.getElementById('regionChart'), {
+    type:'bar',
+    data:{
+      labels: D.regions.map(r=>r.region),
+      datasets:[
+        {label:'ICE',data:D.regions.map(r=>r.total-r.evs),backgroundColor:'#bfdbfe'},
+        {label:'EV',data:D.regions.map(r=>r.evs),backgroundColor:TEAL},
+      ]
+    },
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{position:'bottom',labels:{font:{size:10},boxWidth:12}}},
+      scales:{x:{stacked:true,grid:{display:false},ticks:{font:{size:10}}},y:{stacked:true,ticks:{font:{size:10}}}}
+    }
+  });
+
+  // Gap chart
+  new Chart(document.getElementById('gapChart'), {
+    type:'bar',
+    data:{
+      labels: D.gap.map(g=>g.depot.replace(', NY','').replace(', MA','')),
+      datasets:[
+        {label:'Current EVs',data:D.gap.map(g=>g.current_evs),backgroundColor:TEAL},
+        {label:'Swap candidates',data:D.gap.map(g=>g.high_priority_swap_candidates),backgroundColor:AMBER},
+        {label:'Charging ports',data:D.gap.map(g=>g.workplace_ports),backgroundColor:BLUE},
+      ]
+    },
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{position:'bottom',labels:{font:{size:10},boxWidth:12}}},
+      scales:{x:{grid:{display:false},ticks:{font:{size:9}}},y:{ticks:{font:{size:10}}}}
+    }
+  });
+
+  // Gap list
+  const gl = document.getElementById('gap-list');
+  D.gap.forEach(g => {
+    const sev = g.gap_severity==='Critical'?'badge-red':g.gap_severity==='High'?'badge-amber':g.gap_severity==='Medium'?'badge-blue':'badge-green';
+    gl.innerHTML += `<div class="row-item"><span class="row-left">${g.depot}</span><span class="badge ${sev}">${g.investment_priority}</span></div>`;
+  });
+
+  // Weekly chart
+  new Chart(document.getElementById('weeklyChart'), {
+    type:'line',
+    data:{
+      labels: D.weekly.map(w=>'Wk '+w.week),
+      datasets:[
+        {label:'Off-peak %',data:D.weekly.map(w=>w.off_peak_pct),borderColor:TEAL,backgroundColor:'rgba(0,133,124,0.08)',fill:true,tension:.3,pointRadius:3},
+        {label:'Target 80%',data:D.weekly.map(()=>80),borderColor:GREEN,borderDash:[5,3],pointRadius:0},
+      ]
+    },
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{position:'bottom',labels:{font:{size:10},boxWidth:12}}},
+      scales:{y:{min:50,max:100,ticks:{font:{size:10}}},x:{grid:{display:false},ticks:{font:{size:10}}}}
+    }
+  });
+
+  // Depot KPI
+  new Chart(document.getElementById('depotKpiChart'), {
+    type:'bar',
+    data:{
+      labels: D.depot_kpi.map(d=>d.depot.replace(', NY','').replace(', MA','')),
+      datasets:[{
+        label:'Off-peak %',
+        data:D.depot_kpi.map(d=>d.off_peak_pct),
+        backgroundColor:D.depot_kpi.map(d=>d.off_peak_pct>=80?GREEN:d.off_peak_pct>=65?AMBER:RED),
+      }]
+    },
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false}},
+      scales:{x:{grid:{display:false},ticks:{font:{size:9}}},y:{min:0,max:100,ticks:{font:{size:10}}}}
+    }
+  });
+
+  // Priority table
+  const tb = document.getElementById('priTbody');
+  D.hi_pri.forEach(v => {
+    tb.innerHTML += `<tr>
+      <td><code style="font-size:10px">${v.vehicle_id}</code></td>
+      <td style="font-size:10px">${v.depot.replace(', NY','').replace(', MA','')}</td>
+      <td style="font-size:10px">${v.vehicle_type}</td>
+      <td>${v.age_years}yr</td>
+      <td style="color:var(--red);font-weight:600">${v.pct_life_used}%</td>
+      <td>$${v.annual_fuel_cost_est.toLocaleString()}</td>
+    </tr>`;
+  });
+}
+
+window.addEventListener('load', buildCharts);
+</script>
+</body>
+</html>
